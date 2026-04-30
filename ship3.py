@@ -41,6 +41,16 @@ def destroyAsteroidProcess(asteroidId):
     asteroids = [[typ, x, y, ang, xvel, yvel, angvel] for i, (typ, x, y, ang, xvel, yvel, angvel)
                  in enumerate(asteroids) if i != asteroidId]
     asteroidBeingDestroyed = -1
+    # Add score based on asteroid size: large=1, medium=2, small=3 points
+    # asteroid[0] mapping: 0=small, 1=medium, 2=large
+    global score
+    if asteroid[0] == 0:  # small
+        score += 3
+    elif asteroid[0] == 1:  # medium
+        score += 2
+    elif asteroid[0] == 2:  # large
+        score += 1
+
     if asteroid[0] == 1: ## it's medium, create two small ones
         asteroids.append([0, asteroid[1], asteroid[2] , random.randint(0, int(2*math.pi)), random.uniform(-0.5 - nivel * 0.1,
         0.5 + nivel * 0.05), random.uniform(-0.5 - nivel * 0.05, 0.5 + nivel * 0.05) , random.uniform(-0.05, 0.05) ])
@@ -142,6 +152,15 @@ pygame.display.set_caption("Ship")
 # Initialize the mixer for sound
 pygame.mixer.init()
 
+# Font and score
+font = pygame.font.SysFont(None, 36)
+score = 0
+
+# Global game state used by helper functions
+nivel = 1
+asteroids = list()
+asteroidBeingDestroyed = -1
+
 # Load sound effect (make sure the file path is correct)
 shoot_sound = pygame.mixer.Sound("laser-gun.wav")
 explosion_sound = pygame.mixer.Sound("explosion.wav")
@@ -183,165 +202,175 @@ biggerAsteroidDraw = [(5, 12, -32, 12, -12), (5, 12, -12, 28, 0), (5, 28,0, 20, 
                 (5, -12, -32, 12, -32)]
 
 # Main loop
-clock = pygame.time.Clock()
-running = True
-x = 600
-y = 300
-yvel = 0
-xvel = 0
-angulo = 0
-noShipOnScreen = False
-shipLosetimer = pygame.time.get_ticks()
-subeniveltimer = pygame.time.get_ticks()
-shipExplode = list()
-shipExplodeSegmentAngles = list()
-x_explode = -1
-y_explode = -1
-ang_explode = -1
-nivel = 1
-subiendonivel = False
 
-asteroids = list()
-creaAsteroides()
+def main():
+    global shots, asteroids, asteroidBeingDestroyed, score, nivel
+    clock = pygame.time.Clock()
+    running = True
+    x = 600
+    y = 300
+    yvel = 0
+    xvel = 0
+    angulo = 0
+    noShipOnScreen = False
+    shipLosetimer = pygame.time.get_ticks()
+    subeniveltimer = pygame.time.get_ticks()
+    shipExplode = list()
+    shipExplodeSegmentAngles = list()
+    x_explode = -1
+    y_explode = -1
+    ang_explode = -1
+    nivel = 1
+    subiendonivel = False
 
-asteroidBeingDestroyed = -1
+    asteroids = list()
+    creaAsteroides()
 
-channel = pygame.mixer.find_channel()
+    asteroidBeingDestroyed = -1
 
-while running:
-    # Handle events
-    for event in pygame.event.get():
-        if event.type == pygame.QUIT or y < -50:
-            pygame.quit()
-            sys.exit()
-        if not noShipOnScreen and  event.type == pygame.KEYDOWN:
-            if event.key == pygame.K_SPACE:  # Detect the " " key press
-                shotx, shoty = giraPuntoEnAngulo(0, -22, angulo )
-                shots.append((shotx + x, shoty + y, angulo))
-                shoot_sound.play()  # Play the shooting sound effect
+    channel = pygame.mixer.find_channel()
 
-    if len(asteroids) == 0 and not subiendonivel:
-        subeNivel()
+    while running:
+        # Handle events
+        for event in pygame.event.get():
+            if event.type == pygame.QUIT or y < -50:
+                pygame.quit()
+                sys.exit()
+            if not noShipOnScreen and  event.type == pygame.KEYDOWN:
+                if event.key == pygame.K_SPACE:  # Detect the " " key press
+                    shotx, shoty = giraPuntoEnAngulo(0, -22, angulo )
+                    shots.append((shotx + x, shoty + y, angulo))
+                    shoot_sound.play()  # Play the shooting sound effect
 
-    if subiendonivel:
-        if subeniveltimer + 3000 < pygame.time.get_ticks() :
-            subiendonivel = False
-            creaAsteroides()
+        if len(asteroids) == 0 and not subiendonivel:
+            subeNivel()
 
-    if not noShipOnScreen:
-        keys = pygame.key.get_pressed()
-        if keys[pygame.K_LEFT]:
-            angulo = angulo - 0.04
+        if subiendonivel:
+            if subeniveltimer + 3000 < pygame.time.get_ticks() :
+                subiendonivel = False
+                creaAsteroides()
 
-        if keys[pygame.K_RIGHT]:
-            angulo = angulo + 0.04
+        if not noShipOnScreen:
+            keys = pygame.key.get_pressed()
+            if keys[pygame.K_LEFT]:
+                angulo = angulo - 0.04
 
-        if keys[pygame.K_UP]:
-            dx, dy = polACart(0.04, angulo+ math.pi/2)
-            xvel = xvel - dx
-            yvel = yvel - dy
+            if keys[pygame.K_RIGHT]:
+                angulo = angulo + 0.04
 
-        y = y + yvel
-        x = x + xvel
+            if keys[pygame.K_UP]:
+                dx, dy = polACart(0.04, angulo+ math.pi/2)
+                xvel = xvel - dx
+                yvel = yvel - dy
 
-        if x > width + 20:
-            x = -19
-        if x < -19:
-            x = width + 20
-        if y > height + 20:
-            y = -19
-        if y < -19:
-            y = height + 20
+            y = y + yvel
+            x = x + xvel
 
-    # Clear the screen
-    screen.fill(black)
-    if not noShipOnScreen:
-        drawObject(shipDraw, x, y, angulo)
-        # dbujar el fuego de la nave
-        if keys[pygame.K_UP]:
-            drawObject(thrustDraw, x, y, angulo)
-    else:
-        if pygame.time.get_ticks() < shipLosetimer + 1000:
-            drawObject(shipExplode, x_explode, y_explode, ang_explode)
+            if x > width + 20:
+                x = -19
+            if x < -19:
+                x = width + 20
+            if y > height + 20:
+                y = -19
+            if y < -19:
+                y = height + 20
 
-    # draw asteroids
-    for i in range(len(asteroids)):
-        asteroid = asteroids[i]
-        if asteroid[0] == 0:
-            drawObject(asteroidDraw, asteroid[1], asteroid[2], asteroid[3])
-        if asteroid[0] == 1:
-            drawObject(bigAsteroidDraw, asteroid[1], asteroid[2], asteroid[3])
-        if asteroid[0] == 2:
-            drawObject(biggerAsteroidDraw, asteroid[1], asteroid[2], asteroid[3])
+        # Clear the screen
+        screen.fill(black)
+        if not noShipOnScreen:
+            drawObject(shipDraw, x, y, angulo)
+            # dbujar el fuego de la nave
+            if keys[pygame.K_UP]:
+                drawObject(thrustDraw, x, y, angulo)
+        else:
+            if pygame.time.get_ticks() < shipLosetimer + 1000:
+                drawObject(shipExplode, x_explode, y_explode, ang_explode)
 
-    #update asteroids position
-    for i in range(len(asteroids)):
-        asteroid = asteroids[i]
-        asteroid[1] = asteroid[1] + asteroid[4]
-        asteroid[2] = asteroid[2] + asteroid[5]
-        asteroid[3] = asteroid[3] + asteroid[6]
-        margin = 2 ** asteroid[0] * 8
-        if asteroid[2] > height + margin:
-            asteroid[2] = - margin
-        if asteroid[2] < -margin:
-            asteroid[2] = height + margin
-        if asteroid[1] > width + margin:
-            asteroid[1] = - margin
-        if asteroid[1] < -margin:
-            asteroid[1] = width + margin
-        asteroids[i] = asteroid
-
-    if not noShipOnScreen:
-        # revisar que no haya una colisión con la nave
+        # Render score
+        score_surf = font.render(f"Score: {score}", True, white)
+        screen.blit(score_surf, (10, 10))
+        # draw asteroids
         for i in range(len(asteroids)):
             asteroid = asteroids[i]
-            margin = 2 ** asteroid[0] * 8
-            dist = math.sqrt((asteroid[1] - x) **2 + (asteroid[2] - y)**2 )
-            if dist < margin + 23:
-                if not channel.get_busy():
-                    channel.play(explosion_sound)  # Play the shooting sound effect
-                    shipLoseProcess()
+            if asteroid[0] == 0:
+                drawObject(asteroidDraw, asteroid[1], asteroid[2], asteroid[3])
+            if asteroid[0] == 1:
+                drawObject(bigAsteroidDraw, asteroid[1], asteroid[2], asteroid[3])
+            if asteroid[0] == 2:
+                drawObject(biggerAsteroidDraw, asteroid[1], asteroid[2], asteroid[3])
 
-        # actualizar y mostrar las balas
-        for i in range(len(shots)):
-            shotx, shoty, shotAng = shots[i]
-            dx, dy = polACart(5, shotAng - math.pi/2)
-            shotx = shotx + dx
-            shoty = shoty + dy
-            shots[i] = (shotx, shoty, shotAng)
-            pygame.draw.circle(screen, white, (shotx, shoty) , 2)
-
-        # revisar si se destruye un asteroide
+        #update asteroids position
         for i in range(len(asteroids)):
-            for j in range(len(shots)):
+            asteroid = asteroids[i]
+            asteroid[1] = asteroid[1] + asteroid[4]
+            asteroid[2] = asteroid[2] + asteroid[5]
+            asteroid[3] = asteroid[3] + asteroid[6]
+            margin = 2 ** asteroid[0] * 8
+            if asteroid[2] > height + margin:
+                asteroid[2] = - margin
+            if asteroid[2] < -margin:
+                asteroid[2] = height + margin
+            if asteroid[1] > width + margin:
+                asteroid[1] = - margin
+            if asteroid[1] < -margin:
+                asteroid[1] = width + margin
+            asteroids[i] = asteroid
+
+        if not noShipOnScreen:
+            # revisar que no haya una colisión con la nave
+            for i in range(len(asteroids)):
                 asteroid = asteroids[i]
                 margin = 2 ** asteroid[0] * 8
-                shot = shots[j]
-                dist = math.sqrt((shot[0] - asteroid[1])**2 + (shot[1] - asteroid[2])**2)
-                if dist < margin and asteroidBeingDestroyed == -1:
-                    asteroidBeingDestroyed = i
-        if asteroidBeingDestroyed != -1:
-            shots = [(shotx, shoty, shotAng) for x, (shotx, shoty, shotAng) in enumerate(shots) if x != j]
-            destroyAsteroidProcess(asteroidBeingDestroyed)
+                dist = math.sqrt((asteroid[1] - x) **2 + (asteroid[2] - y)**2 )
+                if dist < margin + 23:
+                    if not channel.get_busy():
+                        channel.play(explosion_sound)  # Play the shooting sound effect
+                        shipLoseProcess()
 
-        # eliminate shots that exit the screen (using list comprehension)
-        shots = [(shotx, shoty, shotAng) for shotx, shoty, shotAng in shots if 0 < shotx < width and 0 < shoty < height]
+            # actualizar y mostrar las balas
+            for i in range(len(shots)):
+                shotx, shoty, shotAng = shots[i]
+                dx, dy = polACart(5, shotAng - math.pi/2)
+                shotx = shotx + dx
+                shoty = shoty + dy
+                shots[i] = (shotx, shoty, shotAng)
+                pygame.draw.circle(screen, white, (shotx, shoty) , 2)
 
-    if noShipOnScreen:
-        if pygame.time.get_ticks() > shipLosetimer  + 5000:
-            shipTryAgainProcess()
-        else:  #  calcular los puntos de la explosion
-            if pygame.time.get_ticks() < shipLosetimer + 1000:
-                for i in range( len(shipExplode)):
-                    line = shipExplode[i]
-                    dx, dy = polACart(3, shipExplodeSegmentAngles[i])
-                    line[1] = line[1] + dx
-                    line[2] = line[2] + dy
-                    line[3] = line[3] + dx
-                    line[4] = line[4] + dy
+            # revisar si se destruye un asteroide
+            for i in range(len(asteroids)):
+                for j in range(len(shots)):
+                    asteroid = asteroids[i]
+                    margin = 2 ** asteroid[0] * 8
+                    shot = shots[j]
+                    dist = math.sqrt((shot[0] - asteroid[1])**2 + (shot[1] - asteroid[2])**2)
+                    if dist < margin and asteroidBeingDestroyed == -1:
+                        asteroidBeingDestroyed = i
+            if asteroidBeingDestroyed != -1:
+                shots = [(shotx, shoty, shotAng) for x, (shotx, shoty, shotAng) in enumerate(shots) if x != j]
+                destroyAsteroidProcess(asteroidBeingDestroyed)
 
-    # Update the display
-    pygame.display.flip()
+            # eliminate shots that exit the screen (using list comprehension)
+            shots = [(shotx, shoty, shotAng) for shotx, shoty, shotAng in shots if 0 < shotx < width and 0 < shoty < height]
 
-    # Control the frame rate
-    clock.tick(120)
+        if noShipOnScreen:
+            if pygame.time.get_ticks() > shipLosetimer  + 5000:
+                shipTryAgainProcess()
+            else:  #  calcular los puntos de la explosion
+                if pygame.time.get_ticks() < shipLosetimer + 1000:
+                    for i in range( len(shipExplode)):
+                        line = shipExplode[i]
+                        dx, dy = polACart(3, shipExplodeSegmentAngles[i])
+                        line[1] = line[1] + dx
+                        line[2] = line[2] + dy
+                        line[3] = line[3] + dx
+                        line[4] = line[4] + dy
+
+        # Update the display
+        pygame.display.flip()
+
+        # Control the frame rate
+        clock.tick(120)
+
+
+if __name__ == '__main__':
+    main()
