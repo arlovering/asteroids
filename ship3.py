@@ -74,10 +74,9 @@ def destroyAsteroidProcess(asteroidId):
 
 def shipLoseProcess():
     startExplosion()
-    global noShipOnScreen
-    noShipOnScreen = True
-    global x_explode, y_explode, ang_explode
+    global noShipOnScreen, x_explode, y_explode, ang_explode
     global x, y, yvel, xvel, yvel, angulo
+    noShipOnScreen = True
     x_explode = x
     y_explode = y
     ang_explode = angulo
@@ -93,6 +92,7 @@ def shipLoseProcess():
 def startExplosion():
     global shipExplode
     shipExplode.clear()
+    global shipExplodeSegmentAngles
     shipExplodeSegmentAngles.clear()
     for line in shipDraw:
         shipExplode.append([line[0], line[1], line[2], line[3], line[4]])
@@ -160,6 +160,22 @@ score = 0
 nivel = 1
 asteroids = list()
 asteroidBeingDestroyed = -1
+shipExplode = list()
+shipExplodeSegmentAngles = list()
+x = 600
+y = 300
+yvel = 0
+xvel = 0
+angulo = 0
+noShipOnScreen = False
+shipLosetimer = pygame.time.get_ticks()
+subeniveltimer = pygame.time.get_ticks()
+x_explode = -1
+y_explode = -1
+ang_explode = -1
+subiendonivel = False
+
+
 
 # Load sound effect (make sure the file path is correct)
 shoot_sound = pygame.mixer.Sound("laser-gun.wav")
@@ -204,7 +220,8 @@ biggerAsteroidDraw = [(5, 12, -32, 12, -12), (5, 12, -12, 28, 0), (5, 28,0, 20, 
 # Main loop
 
 def main():
-    global shots, asteroids, asteroidBeingDestroyed, score, nivel
+    global shots, asteroids, asteroidBeingDestroyed, score, nivel,  x, y, noShipOnScreen, subiendonivel
+    global xvel, yvel, angulo, shipLosetimer, subeniveltimer, shipExplodeSegmentAngles, shipExplode, x_explode, y_explode
     clock = pygame.time.Clock()
     running = True
     x = 600
@@ -212,10 +229,11 @@ def main():
     yvel = 0
     xvel = 0
     angulo = 0
+
     noShipOnScreen = False
     shipLosetimer = pygame.time.get_ticks()
     subeniveltimer = pygame.time.get_ticks()
-    shipExplode = list()
+
     shipExplodeSegmentAngles = list()
     x_explode = -1
     y_explode = -1
